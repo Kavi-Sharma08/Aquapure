@@ -9,3 +9,10 @@ serviceAccountKey.json
 *serviceAccount*.json
 mobile-app/scripts/serviceAccountKey.json
 payment-backend/serviceAccountKey.json
+
+# Local IDE, AI agent & OS artifacts
+.vscode/
+.claude/
+*.log
+.DS_Store
+Thumbs.db
