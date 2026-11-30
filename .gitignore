@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules
+package-lock.json
+
+# Firebase Admin service account keys - NEVER commit these
+serviceAccountKey.json
+*serviceAccount*.json
+mobile-app/scripts/serviceAccountKey.json
+payment-backend/serviceAccountKey.json
