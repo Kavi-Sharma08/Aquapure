@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && getUserData().role == 'admin';
+    }
+
+    function isApprovedDealer() {
+      return isAuthenticated() &&
+             getUserData().role == 'dealer' &&
+             getUserData().approvalStatus == 'approved';
+    }
+
+    // 1. Users collection
+    match /users/{userId} {
+      // Public profile read for authenticated users, or owner
+      allow read: if isAuthenticated();
+
+      // Users can create their own profile during registration
+      // Public cannot create admin accounts
+      allow create: if isOwner(userId) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.role in ['customer', 'dealer'] &&
+        (request.resource.data.role == 'customer' ? request.resource.data.approvalStatus == 'approved' : request.resource.data.approvalStatus == 'pending');
+
+      // Users can update their own personal info, but cannot escalate role or approvalStatus
+      allow update: if isOwner(userId) &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.approvalStatus == resource.data.approvalStatus;
+
+      // Only admins can delete profiles or change approvalStatus
+      allow delete: if isAdmin();
+    }
+
+    // 2. Products collection
+    match /products/{productId} {
+      // Any authenticated or guest user can view active products
+      allow read: if true;
+
+      // Only administrators can create, update, or delete products and prices
+      allow write: if isAdmin();
+    }
+
+    // 3. Carts collection
+    match /carts/{userId} {
+      // User can only view and update their own cart
+      allow read, write: if isOwner(userId);
+    }
+
+    // 4. Orders collection
+    match /orders/{orderId} {
+      // Customer or approved dealer can read their own orders; admin can read all
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      // Client-side order creation is restricted to COD orders only.
+      // Razorpay paid orders are created exclusively by the trusted payment backend via Admin SDK.
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.paymentMethod == 'COD' &&
+        request.resource.data.paymentStatus == 'pending' &&
+        (request.resource.data.userRole != 'dealer' || isApprovedDealer());
+
+      // Only admin can update order status
+      allow update, delete: if isAdmin();
+    }
+
+    // 4b. Payment Attempts collection (created/updated exclusively by trusted backend Admin SDK)
+    match /paymentAttempts/{attemptId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // 5. Service requests collection
+    match /services/{serviceId} {
+      // User can read their own service requests; admin can read all
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      // User can create service request with their own userId
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+
+      // Status updates only by admin / technician
+      allow update, delete: if isAdmin();
+    }
+
+    // 6. Notifications collection
+    match /notifications/{notificationId} {
+      // User can read their own notifications
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+
+      // System / user can create notifications
+      allow create: if isAuthenticated();
+
+      // User can mark their own notification as read
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // 7. Dealer Applications collection
+    match /dealerApplications/{applicationId} {
+      // Dealer can read their own application status; admin can read all
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      // User can create their dealer application
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'pending';
+
+      // Only admin can approve or reject dealer applications
+      allow update, delete: if isAdmin();
+    }
+  }
+}
