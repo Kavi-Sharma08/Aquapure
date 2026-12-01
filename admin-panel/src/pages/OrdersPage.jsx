@@ -15,6 +15,7 @@ import StatusBadge from '../components/ui/StatusBadge';
 import Pagination from '../components/ui/Pagination';
 import { LoadingState, ErrorState, EmptyState } from '../components/ui/DataState';
 import OrderDetailModal from '../components/orders/OrderDetailModal';
+import { dispatchAdminNotification } from '../services/notificationApi';
 import { formatCurrency, formatDate, getTimestampMillis } from '../utils/formatters';
 
 const PAGE_SIZE = 10;
@@ -96,6 +97,20 @@ export default function OrdersPage() {
         } catch (notifErr) {
           console.warn('Order status notification skipped:', notifErr.message);
         }
+
+        const orderNo = order.orderNumber || order.id.slice(0, 8);
+        const readableStatus = nextStatus.replace(/_/g, ' ').toUpperCase();
+        dispatchAdminNotification({
+          eventType: 'order_status',
+          eventKey: `order_status_${order.id}_${nextStatus}`,
+          targetUserId: order.userId,
+          title: `Order #${orderNo} Updated`,
+          body: `Your order status is now ${readableStatus}.`,
+          smsMessage: `AquaPure: Order #${orderNo} status updated to ${readableStatus}.`,
+          data: { type: 'order', orderId: order.id, orderNumber: orderNo },
+          templateParams: { order_number: orderNo, order_status: readableStatus },
+          channels: ['push', 'email', 'sms'],
+        });
       }
 
       showToast(`Order #${order.orderNumber || order.id.slice(0, 8)} marked as ${nextStatus}`);

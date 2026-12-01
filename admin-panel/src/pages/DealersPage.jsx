@@ -17,6 +17,7 @@ import StatusBadge from '../components/ui/StatusBadge';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import Pagination from '../components/ui/Pagination';
 import { LoadingState, ErrorState, EmptyState } from '../components/ui/DataState';
+import { dispatchAdminNotification } from '../services/notificationApi';
 import { formatDate, getTimestampMillis } from '../utils/formatters';
 
 const PAGE_SIZE = 10;
@@ -123,6 +124,24 @@ export default function DealersPage() {
       } catch (notifErr) {
         console.warn('Dealer notification skipped:', notifErr.message);
       }
+
+      const dealerTitle =
+        nextStatus === 'approved' ? 'Dealer Application Approved!' : 'Dealer Application Update';
+      const dealerBody =
+        nextStatus === 'approved'
+          ? `Congratulations ${dealer.businessName || ''}! Your wholesale dealer account is now approved.`
+          : `Your wholesale dealer application for ${dealer.businessName || ''} was not approved at this time.`;
+      dispatchAdminNotification({
+        eventType: 'dealer_status',
+        eventKey: `dealer_status_${dealer.id}_${nextStatus}`,
+        targetUserId: dealer.id,
+        title: dealerTitle,
+        body: dealerBody,
+        smsMessage: `AquaPure Dealer: ${dealerBody}`,
+        data: { type: 'dealer' },
+        templateParams: { dealer_status: nextStatus.toUpperCase() },
+        channels: ['push', 'email', 'sms'],
+      });
 
       showToast(
         `${dealer.businessName || dealer.name} marked as ${nextStatus}`,

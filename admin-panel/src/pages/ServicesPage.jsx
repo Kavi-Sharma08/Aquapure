@@ -14,6 +14,7 @@ import { useToast } from '../context/ToastContext';
 import StatusBadge from '../components/ui/StatusBadge';
 import Pagination from '../components/ui/Pagination';
 import { LoadingState, ErrorState, EmptyState } from '../components/ui/DataState';
+import { dispatchAdminNotification } from '../services/notificationApi';
 import { formatDate, getTimestampMillis } from '../utils/formatters';
 
 const PAGE_SIZE = 10;
@@ -105,6 +106,21 @@ export default function ServicesPage() {
         } catch (notifErr) {
           console.warn('Service notification skipped:', notifErr.message);
         }
+
+        const srNo = selectedService.serviceRequestNumber || selectedService.id.slice(0, 8);
+        const readableStatus = nextStatus.replace(/_/g, ' ').toUpperCase();
+        const techNote = technician.trim() ? ` (Technician: ${technician.trim()})` : '';
+        dispatchAdminNotification({
+          eventType: 'service_booking',
+          eventKey: `service_status_${selectedService.id}_${nextStatus}`,
+          targetUserId: selectedService.userId,
+          title: `Service #${srNo} Updated`,
+          body: `Your service request status is now ${readableStatus}${techNote}.`,
+          smsMessage: `AquaPure Service #${srNo}: Status is now ${readableStatus}${techNote}.`,
+          data: { type: 'service', serviceId: selectedService.id },
+          templateParams: { service_number: srNo, service_status: readableStatus },
+          channels: ['push', 'email', 'sms'],
+        });
       }
 
       showToast(`Service #${selectedService.serviceRequestNumber || selectedService.id.slice(0, 8)} updated`);
