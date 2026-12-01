@@ -38,6 +38,10 @@ export default function RazorpayCheckoutModal({
     }
   }, [visible, orderConfig?.razorpayOrderId]);
 
+  const prefillName = prefill?.name || '';
+  const prefillEmail = prefill?.email || '';
+  const prefillContact = prefill?.contact || '';
+
   const checkoutHtml = useMemo(() => {
     if (!orderConfig) return '';
 
@@ -49,9 +53,9 @@ export default function RazorpayCheckoutModal({
       description: orderConfig.description || 'AquaPure Order Payment',
       order_id: orderConfig.razorpayOrderId,
       prefill: {
-        name: prefill?.name || '',
-        email: prefill?.email || '',
-        contact: prefill?.contact || '',
+        name: prefillName,
+        email: prefillEmail,
+        contact: prefillContact,
       },
       theme: {
         color: '#1677E8',
@@ -127,22 +131,28 @@ export default function RazorpayCheckoutModal({
             return;
           }
 
+          var lastFailureError = null;
           var opts = ${serializedOptions};
           opts.handler = function (response) {
+            lastFailureError = null;
             postToApp({ type: 'SUCCESS', payload: response });
           };
           opts.modal = {
             ondismiss: function () {
-              postToApp({ type: 'CANCELLED' });
+              if (lastFailureError) {
+                postToApp({ type: 'FAILED', error: lastFailureError });
+              } else {
+                postToApp({ type: 'CANCELLED' });
+              }
             }
           };
 
           var rzp = new Razorpay(opts);
           rzp.on('payment.failed', function (response) {
-            postToApp({
-              type: 'FAILED',
-              error: (response && response.error) || { description: 'Payment failed' }
-            });
+            // Keep Razorpay Checkout open so the user can pick another method
+            // (e.g., Card or Netbanking) instead of being kicked back out.
+            // If they close the modal afterwards, ondismiss will report FAILED.
+            lastFailureError = (response && response.error) || { description: 'Payment failed' };
           });
           rzp.open();
         } catch (err) {
@@ -159,7 +169,7 @@ export default function RazorpayCheckoutModal({
     </script>
   </body>
 </html>`;
-  }, [orderConfig, prefill]);
+  }, [orderConfig, prefillName, prefillEmail, prefillContact]);
 
   const handleMessage = event => {
     try {
@@ -212,12 +222,12 @@ export default function RazorpayCheckoutModal({
               ) {
                 return true;
               }
-              // Silently block upi://, intent://, tez://, phonepe:// etc.
-              // These deep-links cannot open from inside a WebView on Android.
-              // The user will see Razorpay's own "failed" message; we do NOT
-              // forward it as a payment failure — it just means they tapped a
-              // UPI method that requires an external app. They should choose
-              // "Test Card", "Netbanking", or UPI ID "success@razorpay" instead.
+              // Block upi://, intent://, tez://, phonepe:// etc. inside WebView
+              // and guide the user to a method that works in Test Mode WebView.
+              Alert.alert(
+                'Use Card, Netbanking, or UPI ID',
+                'External UPI apps cannot open inside Test Mode WebView. Please choose Card (4111 1111 1111 1111), Netbanking, or UPI ID (success@razorpay).'
+              );
               return false;
             }}
             onError={syntheticEvent => {

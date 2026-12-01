@@ -120,10 +120,12 @@ async function runTests() {
     assert.strictEqual(health.data.razorpayConfigured, true);
     console.log('  ✅ 1. Health check & Razorpay config OK');
 
-    // 2. Unauthenticated rejected
+    // 2. Unauthenticated & invalid token rejected
     const unauth = await callApi(baseUrl, '/api/payments/create-order', 'POST', null, {});
     assert.strictEqual(unauth.status, 401);
-    console.log('  ✅ 2. Unauthenticated request rejected (401)');
+    const badToken = await callApi(baseUrl, '/api/payments/create-order', 'POST', 'invalid.firebase.token', {});
+    assert.strictEqual(badToken.status, 401);
+    console.log('  ✅ 2. Unauthenticated & invalid Firebase tokens rejected (401)');
 
     // 3. Pending dealer blocked from checkout
     const pendRes = await callApi(baseUrl, '/api/payments/create-order', 'POST', dealerPendToken, {

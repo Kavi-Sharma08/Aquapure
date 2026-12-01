@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -45,6 +45,7 @@ export default function CheckoutScreen() {
   const [razorpayOrderConfig, setRazorpayOrderConfig] = useState(null);
   const [showRazorpayModal, setShowRazorpayModal] = useState(false);
   const [recoverableOrderId, setRecoverableOrderId] = useState(null);
+  const verifyingRef = useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -173,6 +174,8 @@ export default function CheckoutScreen() {
   };
 
   const handleRazorpaySuccess = async rzpResponse => {
+    if (verifyingRef.current) return;
+    verifyingRef.current = true;
     setShowRazorpayModal(false);
     setVerifying(true);
     try {
@@ -198,9 +201,10 @@ export default function CheckoutScreen() {
       console.error('Razorpay verification error:', err);
       Alert.alert(
         'Verification Issue',
-        `${err.message || 'Could not verify payment right now.'}\n\nIf money was deducted, tap "Check Previous Payment" on this screen instead of paying again.`
+        `${err.message || 'Could not verify payment right now.'}\n\nIf money was deducted, tap "Check" on the Pending Payment Verification banner instead of paying again.`
       );
     } finally {
+      verifyingRef.current = false;
       setVerifying(false);
     }
   };

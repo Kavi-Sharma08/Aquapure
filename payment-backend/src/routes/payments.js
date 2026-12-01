@@ -389,7 +389,8 @@ router.post('/verify', requireAuth, async (req, res) => {
     });
   } catch (err) {
     console.error('Verify Razorpay payment error:', err);
-    return res.status(500).json({
+    const status = err.message?.startsWith('Insufficient stock') ? 409 : 500;
+    return res.status(status).json({
       error: err.message || 'Payment verification failed',
     });
   }

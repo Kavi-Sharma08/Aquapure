@@ -24,14 +24,28 @@ async function getAuthHeaders() {
 }
 
 async function requestJson(path, options = {}) {
-  const url = `${getBaseUrl()}${path}`;
+  const baseUrl = getBaseUrl();
+  const url = `${baseUrl}${path}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+
   let response;
   try {
-    response = await fetch(url, options);
+    response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
   } catch (networkErr) {
+    if (networkErr?.name === 'AbortError') {
+      throw new Error(
+        `Payment server (${baseUrl}) timed out. Check that payment-backend is running and reachable from your phone on the same Wi-Fi.`
+      );
+    }
     throw new Error(
-      `Unable to reach payment server (${getBaseUrl()}). Make sure the payment backend is running and your phone is on the same Wi-Fi.`
+      `Unable to reach payment server (${baseUrl}). Make sure payment-backend is running and your phone is on the same Wi-Fi.`
     );
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   let data = null;
