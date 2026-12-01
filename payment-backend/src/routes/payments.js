@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const { adminDb, FieldValue } = require('../config/firebaseAdmin');
 const { requireAuth } = require('../middleware/authMiddleware');
+const { dispatchNotification } = require('../services/notificationDispatcher');
 
 const router = express.Router();
 
@@ -381,6 +382,37 @@ router.post('/verify', requireAuth, async (req, res) => {
         },
       };
     });
+
+    // Dispatch Push, Email, and SMS notifications only after signature verification & order creation
+    if (!txResult.duplicate && txResult.order) {
+      const order = txResult.order;
+      const totalFormatted = Number(order.totalAmount || 0).toLocaleString('en-IN');
+      dispatchNotification({
+        eventType: 'payment_confirmation',
+        eventKey: `payment_verified_${razorpay_order_id}`,
+        userId: order.userId,
+        title: 'Payment Verified & Order Confirmed!',
+        body: `Payment of ₹${totalFormatted} received (ID: ${razorpay_payment_id}). Your order #${order.orderNumber} is confirmed.`,
+        smsMessage: `AquaPure: Payment Rs.${totalFormatted} verified! Order #${order.orderNumber} is confirmed. Payment ID: ${razorpay_payment_id}`,
+        data: {
+          type: 'order',
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+        },
+        email: order.customerEmail,
+        phone: order.customerPhone,
+        name: order.customerName,
+        templateParams: {
+          order_number: order.orderNumber,
+          total_amount: `₹${totalFormatted}`,
+          payment_id: razorpay_payment_id,
+          payment_method: 'Razorpay',
+          order_status: 'confirmed',
+        },
+        // In-app notification was already written atomically in the Firestore transaction
+        channels: ['push', 'email', 'sms'],
+      }).catch(err => console.warn('Post-payment notification error:', err.message));
+    }
 
     return res.status(200).json({
       verified: true,

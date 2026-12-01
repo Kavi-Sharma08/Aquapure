@@ -3,6 +3,7 @@ const fs = require('fs');
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
 
 const REQUIRED_CREDENTIAL_FIELDS = ['project_id', 'client_email', 'private_key'];
 
@@ -85,9 +86,11 @@ if (!getApps().length) {
 
 const adminAuth = getAuth();
 const adminDb = getFirestore();
+const adminMessaging = getMessaging();
 
 module.exports = {
   adminAuth,
   adminDb,
+  adminMessaging,
   FieldValue,
 };
