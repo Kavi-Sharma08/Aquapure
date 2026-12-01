@@ -1,16 +1,52 @@
-# React + Vite
+# AquaPure Admin Panel
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Web administration dashboard for the **AquaPure** water purifier e-commerce & service platform, built with React, Vite, Tailwind CSS, Recharts, Lucide React, Firebase Authentication, and Cloud Firestore.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Admin Authentication & RBAC:** Firebase Email/Password sign-in with strict Firestore `role === 'admin'` verification; customer and dealer accounts are rejected.
+- **Live Dashboard:** Real-time Firestore KPIs and Recharts visualizations (monthly revenue, orders by status, customer vs. dealer sales comparison, top-selling products, recent orders, and recent service requests).
+- **Product Management:** Full CRUD, retail/offer/wholesale pricing, stock & MOQ, category filtering, active/disabled toggle, and image URL or Firebase Storage upload.
+- **Order Management:** Search/filter retail & wholesale orders, inspect Razorpay & COD payment metadata, and update fulfillment statuses without modifying payment verification records.
+- **Dealer Management:** Review pending/approved/rejected wholesale dealers and approve/reject applications atomically across `users` and `dealerApplications`.
+- **Customers & Service Desk:** View customer order metrics, manage service bookings, and assign technicians.
+- **Notifications & Settings:** View admin inbox notifications, send in-app Firestore notifications, and update admin profile details.
 
-## React Compiler
+## Local Setup
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Copy `.env.example` to `.env` and fill in your Firebase Web App credentials (must match the mobile app's Firebase project):
 
-## Expanding the ESLint configuration
+   ```bash
+   cp .env.example .env
+   ```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+2. Install dependencies and start the dev server:
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+## Bootstrapping the First Admin Account
+
+Public signup as `admin` is blocked by both the frontend and Firestore Security Rules. To create or promote your initial administrator account:
+
+1. Create a user in **Firebase Console → Authentication → Users** (or use an existing user UID).
+2. Using **Firebase Admin SDK** (e.g., via `payment-backend` or Firebase Console Firestore UI), set their document in `users/{uid}`:
+
+   ```json
+   {
+     "uid": "<USER_UID>",
+     "name": "AquaPure Admin",
+     "email": "admin@aquapure.com",
+     "role": "admin",
+     "approvalStatus": "approved"
+   }
+   ```
+
+## Deploying to Vercel
+
+1. Import the repository in Vercel and set **Root Directory** to `admin-panel`.
+2. Framework Preset: **Vite** (`npm run build`, output directory `dist`).
+3. Add the 6 `VITE_FIREBASE_*` environment variables from `.env.example` in Vercel Project Settings.
+4. `vercel.json` is already configured with SPA fallback rewrites (`/index.html`).
