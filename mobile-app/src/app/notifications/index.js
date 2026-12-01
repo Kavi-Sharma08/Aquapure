@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { notificationService } from '../../services/notificationService';
@@ -17,39 +18,76 @@ import EmptyState from '../../components/common/EmptyState';
 import { Colors, Spacing, Typography, BorderRadius, Shadows } from '../../constants/theme';
 
 export default function NotificationsScreen() {
-  const { user } = useAuth();
+  const router = useRouter();
+  const { user, role } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchNotifications = async () => {
-    if (!user) return;
+  useEffect(() => {
+    if (!user?.uid) {
+      setNotifications([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const unsubscribe = notificationService.subscribeToUserNotifications(
+      user.uid,
+      data => {
+        setNotifications(data);
+        setLoading(false);
+        setRefreshing(false);
+      },
+      () => {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user?.uid]);
+
+  const unreadCount = useMemo(
+    () => notifications.filter(n => !n.isRead).length,
+    [notifications]
+  );
+
+  const handleRefresh = async () => {
+    if (!user?.uid) return;
+    setRefreshing(true);
     try {
       const data = await notificationService.getUserNotifications(user.uid);
       setNotifications(data);
-    } catch (e) {
-      console.error('Error fetching notifications:', e);
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   };
 
-  useEffect(() => {
-    fetchNotifications();
-  }, [user]);
-
-  const handleRefresh = () => {
-    setRefreshing(true);
-    fetchNotifications();
+  const handleMarkAllRead = async () => {
+    if (unreadCount === 0) return;
+    setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    try {
+      await notificationService.markAllAsRead(notifications);
+    } catch (e) {
+      console.warn('Could not mark all notifications as read:', e.message);
+    }
   };
 
   const handlePressNotification = async item => {
     if (!item.isRead) {
-      await notificationService.markAsRead(item.id);
       setNotifications(prev =>
         prev.map(n => (n.id === item.id ? { ...n, isRead: true } : n))
       );
+      await notificationService.markAsRead(item.id);
+    }
+
+    if (item.type === 'order') {
+      router.push(role === 'dealer' ? '/(dealer)/orders' : '/(customer)/orders');
+    } else if (item.type === 'service') {
+      router.push('/services');
+    } else if (item.type === 'dealer') {
+      router.push(role === 'dealer' ? '/(dealer)' : '/dealer-pending');
     }
   };
 
@@ -83,12 +121,20 @@ export default function NotificationsScreen() {
     <SafeAreaView style={styles.container}>
       <Header title="Notifications" showBack />
 
-      {/* Architecture Notice */}
+      {/* Action & Status Bar */}
       <View style={styles.noticeBar}>
-        <Ionicons name="information-circle-outline" size={16} color={Colors.primary} />
-        <Text style={styles.noticeText}>
-          Notifications are synchronized in real-time with Firestore. Push notification delivery prepared for background devices.
-        </Text>
+        <View style={styles.noticeLeft}>
+          <Ionicons name="notifications-outline" size={16} color={Colors.primary} />
+          <Text style={styles.noticeText}>
+            {unreadCount > 0 ? `${unreadCount} unread update(s)` : 'All caught up'}
+          </Text>
+        </View>
+        {unreadCount > 0 && (
+          <TouchableOpacity onPress={handleMarkAllRead} style={styles.markAllBtn}>
+            <Ionicons name="checkmark-done" size={15} color={Colors.primary} />
+            <Text style={styles.markAllText}>Mark all read</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {loading ? (
@@ -97,7 +143,7 @@ export default function NotificationsScreen() {
         <EmptyState
           icon="notifications-off-outline"
           title="No notifications yet"
-          description="You will receive alerts here when your orders are shipped or service visits are scheduled."
+          description="You will receive alerts here when your orders are confirmed, shipped, or service visits are scheduled."
         />
       ) : (
         <FlatList
@@ -131,7 +177,12 @@ export default function NotificationsScreen() {
                     {!item.isRead && <View style={styles.unreadDot} />}
                   </View>
                   <Text style={styles.message}>{item.message}</Text>
-                  <Text style={styles.time}>{formatDate(item.createdAt)}</Text>
+                  <View style={styles.footerRow}>
+                    <Text style={styles.time}>{formatDate(item.createdAt)}</Text>
+                    {(item.type === 'order' || item.type === 'service' || item.type === 'dealer') && (
+                      <Text style={styles.viewLink}>View details →</Text>
+                    )}
+                  </View>
                 </View>
               </TouchableOpacity>
             );
@@ -150,17 +201,37 @@ const styles = StyleSheet.create({
   noticeBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
     backgroundColor: '#EFF6FF',
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.xs + 2,
+    paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: '#DBEAFE',
   },
+  noticeLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   noticeText: {
-    ...Typography.tiny,
+    ...Typography.captionBold,
     color: '#1E40AF',
-    flex: 1,
+  },
+  markAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  markAllText: {
+    ...Typography.tiny,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   list: {
     padding: Spacing.lg,
@@ -216,9 +287,19 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: 18,
   },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
   time: {
     ...Typography.tiny,
     color: Colors.textMuted,
-    marginTop: 4,
+  },
+  viewLink: {
+    ...Typography.tiny,
+    color: Colors.primary,
+    fontWeight: '600',
   },
 });

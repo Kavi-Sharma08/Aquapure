@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authService } from '../services/authService';
+import { pushNotificationService } from '../services/pushNotificationService';
 
 const AuthContext = createContext(null);
 
@@ -116,6 +117,9 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     setIsLoading(true);
     try {
+      if (user?.uid) {
+        await pushNotificationService.unregisterCurrentToken(user.uid);
+      }
       await authService.logout();
       setUser(null);
       setProfile(null);

@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { orderService } from '../services/orderService';
 import { paymentService } from '../services/paymentService';
+import { notificationService } from '../services/notificationService';
 import RazorpayCheckoutModal from '../components/payment/RazorpayCheckoutModal';
 import Header from '../components/common/Header';
 import Input from '../components/common/Input';
@@ -136,6 +137,11 @@ export default function CheckoutScreen() {
       });
 
       await clearCart();
+
+      // Trigger Push, Email, and SMS notifications without blocking checkout
+      notificationService
+        .triggerServerNotification({ eventType: 'order_confirmation', orderId: order.id })
+        .catch(() => {});
 
       Alert.alert(
         'Order Placed Successfully! 🎉',

@@ -8,6 +8,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
+import { notificationService } from './notificationService';
 
 export const serviceBookingService = {
   // Service types offered by AquaPure
@@ -70,6 +71,10 @@ export const serviceBookingService = {
     } catch (e) {
       console.warn('Could not post service notification:', e);
     }
+
+    notificationService
+      .triggerServerNotification({ eventType: 'service_booking', serviceId: docRef.id })
+      .catch(() => {});
 
     return { id: docRef.id, ...serviceData };
   },

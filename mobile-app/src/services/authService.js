@@ -13,6 +13,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
+import { notificationService } from './notificationService';
 
 export const authService = {
   // Sign in existing user
@@ -65,6 +66,7 @@ export const authService = {
     } catch (e) {
       console.warn('Firestore setDoc profile warning:', e.message);
     }
+    notificationService.triggerServerNotification({ eventType: 'welcome' }).catch(() => {});
     return { user: cred.user, profile: profileData };
   },
 
