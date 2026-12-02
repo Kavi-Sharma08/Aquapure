@@ -113,7 +113,7 @@ export default function OrderDetailModal({ order, onClose, onUpdateStatus }) {
               {order.razorpaySignatureVerified && (
                 <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-medium pt-1">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Signature verified</span>
+                  <span>Payment verified</span>
                 </div>
               )}
             </div>
