@@ -3,18 +3,31 @@ const { sendPushToUser } = require('./fcmService');
 const { sendEmail } = require('./emailService');
 const { sendSms } = require('./smsService');
 
+const STALE_CLAIM_MS = 2 * 60 * 1000;
+const RETRYABLE_STATUSES = new Set(['failed', 'retryable', 'skipped']);
+
 function sanitizeKey(key) {
   return String(key || '')
     .replace(/[^a-zA-Z0-9_-]/g, '_')
     .slice(0, 120);
 }
 
+function getDocMillis(ts) {
+  if (!ts) return 0;
+  if (typeof ts.toMillis === 'function') return ts.toMillis();
+  if (typeof ts._seconds === 'number') return ts._seconds * 1000;
+  const parsed = new Date(ts).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
 /**
- * Atomically reserves a per-channel idempotency log in Firestore `notificationLogs`.
- * Returns true if this channel has NOT been dispatched for `eventKey` yet.
+ * Atomically claims a per-channel idempotency lock in Firestore `notificationLogs`.
+ * - Never resends if `status === 'sent'`.
+ * - Blocks concurrent in-flight `claimed` attempts younger than STALE_CLAIM_MS.
+ * - Allows safe retries for `failed`, `retryable`, `skipped`, or stale `claimed` records.
  */
 async function claimChannelDispatch(eventKey, channel, meta = {}) {
-  if (!eventKey) return true;
+  if (!eventKey) return { claimed: true };
   const logId = sanitizeKey(`${eventKey}_${channel}`);
   const logRef = adminDb.collection('notificationLogs').doc(logId);
 
@@ -22,21 +35,48 @@ async function claimChannelDispatch(eventKey, channel, meta = {}) {
     return await adminDb.runTransaction(async tx => {
       const snap = await tx.get(logRef);
       if (snap.exists) {
-        return false;
+        const existing = snap.data() || {};
+        if (existing.status === 'sent') {
+          return { claimed: false, reason: 'Already sent' };
+        }
+        if (existing.status === 'claimed') {
+          const lastTouched = getDocMillis(existing.updatedAt) || getDocMillis(existing.createdAt);
+          if (Date.now() - lastTouched < STALE_CLAIM_MS) {
+            return { claimed: false, reason: 'Dispatch already in progress' };
+          }
+        } else if (!RETRYABLE_STATUSES.has(existing.status)) {
+          return { claimed: false, reason: `Already processed (${existing.status})` };
+        }
+
+        tx.set(
+          logRef,
+          {
+            eventKey,
+            channel,
+            ...meta,
+            status: 'claimed',
+            attempts: Number(existing.attempts || 1) + 1,
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+        return { claimed: true };
       }
+
       tx.set(logRef, {
         eventKey,
         channel,
         ...meta,
         status: 'claimed',
+        attempts: 1,
         createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       });
-      return true;
+      return { claimed: true };
     });
   } catch (err) {
-    // If log check fails, do not block critical business flow; allow send attempt
     console.warn(`[NotificationDispatcher] Dedup check warning (${logId}):`, err.message);
-    return true;
+    return { claimed: true };
   }
 }
 
@@ -50,6 +90,9 @@ async function updateChannelLog(eventKey, channel, result) {
       {
         status: result.status || 'unknown',
         reason: result.reason || null,
+        httpStatus: result.httpStatus ?? null,
+        templateId: result.templateId || null,
+        recipientMasked: result.recipientMasked || null,
         updatedAt: FieldValue.serverTimestamp(),
       },
       { merge: true }
@@ -74,10 +117,10 @@ async function dispatchNotification({
   name,
   templateParams = {},
   channels = ['inApp', 'push', 'email', 'sms'],
+  emailFetchImpl,
 }) {
   const results = {};
 
-  // Load user profile fallback for email/phone/name if not explicitly passed
   let userProfile = null;
   if (userId && (!email || !phone || !name)) {
     try {
@@ -91,16 +134,16 @@ async function dispatchNotification({
   const targetName = name || userProfile?.businessName || userProfile?.name || 'Customer';
 
   const tasks = channels.map(async channel => {
-    const claimed = await claimChannelDispatch(eventKey, channel, {
+    const claimResult = await claimChannelDispatch(eventKey, channel, {
       userId: userId || null,
       eventType,
     });
 
-    if (!claimed) {
+    if (!claimResult.claimed) {
       results[channel] = {
         channel,
         status: 'duplicate_skipped',
-        reason: `Already processed for eventKey "${eventKey}"`,
+        reason: claimResult.reason || `Already processed for eventKey "${eventKey}"`,
       };
       return;
     }
@@ -137,7 +180,11 @@ async function dispatchNotification({
         subject: title,
         message: body,
         templateParams,
+        ...(emailFetchImpl ? { fetchImpl: emailFetchImpl } : {}),
       });
+      console.info(
+        `[EmailJS] event=${eventType} key=${eventKey || 'none'} to=${res.recipientMasked || 'none'} template=${res.templateId || 'none'} status=${res.status} http=${res.httpStatus ?? 'n/a'}${res.reason ? ` reason="${res.reason}"` : ''}`
+      );
     } else if (channel === 'sms') {
       res = await sendSms({
         toPhone: targetPhone,

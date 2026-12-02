@@ -2,8 +2,23 @@ const express = require('express');
 const { adminDb, FieldValue } = require('../config/firebaseAdmin');
 const { requireAuth } = require('../middleware/authMiddleware');
 const { dispatchNotification } = require('../services/notificationDispatcher');
+const { sendEmail } = require('../services/emailService');
 
 const router = express.Router();
+const testEmailBuckets = new Map();
+const TEST_EMAIL_WINDOW_MS = 60 * 1000;
+const TEST_EMAIL_MAX_PER_WINDOW = 5;
+
+function checkTestEmailRateLimit(uid) {
+  const now = Date.now();
+  const prev = (testEmailBuckets.get(uid) || []).filter(ts => now - ts < TEST_EMAIL_WINDOW_MS);
+  if (prev.length >= TEST_EMAIL_MAX_PER_WINDOW) {
+    return false;
+  }
+  prev.push(now);
+  testEmailBuckets.set(uid, prev);
+  return true;
+}
 
 /**
  * POST /api/notifications/register-token
@@ -202,6 +217,55 @@ router.post('/admin-dispatch', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Admin notification dispatch error:', err);
     return res.status(500).json({ error: 'Failed to dispatch admin notification' });
+  }
+});
+
+/**
+ * POST /api/notifications/test-email
+ * Admin-only rate-limited diagnostic endpoint to verify live EmailJS configuration
+ * without touching orders or production notificationLogs.
+ */
+router.post('/test-email', requireAuth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden: admin access required' });
+    }
+
+    if (!checkTestEmailRateLimit(req.user.uid)) {
+      return res.status(429).json({
+        error: 'Rate limit exceeded: wait a minute before sending another diagnostic email.',
+      });
+    }
+
+    const { toEmail, toName = 'AquaPure Admin' } = req.body || {};
+    const cleanEmail = String(toEmail || '').trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'A valid recipient email address is required' });
+    }
+
+    const result = await sendEmail({
+      eventType: 'order_confirmation',
+      toEmail: cleanEmail,
+      toName,
+      subject: 'AquaPure EmailJS Diagnostic Test',
+      message:
+        'This diagnostic email confirms that the AquaPure backend successfully called the EmailJS API.',
+      templateParams: {
+        order_number: 'DIAG-TEST',
+        total_amount: '₹0',
+        payment_method: 'Diagnostic',
+        order_status: 'test',
+      },
+    });
+
+    return res.status(200).json({
+      tested: true,
+      providerAccepted: result.status === 'sent',
+      result,
+    });
+  } catch (err) {
+    console.error('Diagnostic test-email error:', err);
+    return res.status(500).json({ error: 'Failed to run EmailJS diagnostic test' });
   }
 });
 

@@ -23,13 +23,47 @@ function isEmailConfigured(eventType) {
   );
 }
 
+function maskEmail(email) {
+  const trimmed = String(email || '').trim();
+  const atIdx = trimmed.indexOf('@');
+  if (atIdx <= 1) return trimmed ? '***' : '';
+  const local = trimmed.slice(0, atIdx);
+  const domain = trimmed.slice(atIdx + 1);
+  return `${local.slice(0, 2)}***@${domain}`;
+}
+
+function sanitizeErrorText(text) {
+  return String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
+}
+
 /**
  * Send a transactional email via EmailJS REST API.
  * Never fabricates success when credentials are missing or EmailJS rejects.
+ * Never logs or returns API keys / private keys.
  */
-async function sendEmail({ eventType, toEmail, toName, subject, message, templateParams = {} }) {
-  if (!toEmail || !String(toEmail).includes('@')) {
-    return { channel: 'email', status: 'skipped', reason: 'No valid recipient email address' };
+async function sendEmail({
+  eventType,
+  toEmail,
+  toName,
+  subject,
+  message,
+  templateParams = {},
+  fetchImpl = fetch,
+  timeoutMs = 10000,
+}) {
+  const cleanEmail = String(toEmail || '').trim();
+  const recipientMasked = maskEmail(cleanEmail);
+
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return {
+      channel: 'email',
+      status: 'skipped',
+      recipientMasked,
+      reason: 'No valid recipient email address',
+    };
   }
 
   const serviceId = process.env.EMAILJS_SERVICE_ID?.trim();
@@ -41,6 +75,8 @@ async function sendEmail({ eventType, toEmail, toName, subject, message, templat
     return {
       channel: 'email',
       status: 'skipped',
+      templateId: templateId || null,
+      recipientMasked,
       reason: `EmailJS not configured for event "${eventType}"`,
     };
   }
@@ -52,7 +88,7 @@ async function sendEmail({ eventType, toEmail, toName, subject, message, templat
     ...(privateKey ? { accessToken: privateKey } : {}),
     template_params: {
       app_name: 'AquaPure',
-      to_email: String(toEmail).trim(),
+      to_email: cleanEmail,
       to_name: String(toName || 'Customer').trim(),
       subject: String(subject || 'AquaPure Notification'),
       message: String(message || ''),
@@ -63,10 +99,10 @@ async function sendEmail({ eventType, toEmail, toName, subject, message, templat
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     let response;
     try {
-      response = await fetch(EMAILJS_API_URL, {
+      response = await fetchImpl(EMAILJS_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -76,12 +112,15 @@ async function sendEmail({ eventType, toEmail, toName, subject, message, templat
       clearTimeout(timeoutId);
     }
 
-    const responseText = await response.text();
+    const responseText = sanitizeErrorText(await response.text());
     if (!response.ok) {
+      const isRetryable = response.status >= 500 || response.status === 429;
       return {
         channel: 'email',
-        status: 'failed',
+        status: isRetryable ? 'retryable' : 'failed',
         httpStatus: response.status,
+        templateId,
+        recipientMasked,
         reason: responseText || `EmailJS returned HTTP ${response.status}`,
       };
     }
@@ -90,13 +129,18 @@ async function sendEmail({ eventType, toEmail, toName, subject, message, templat
       channel: 'email',
       status: 'sent',
       httpStatus: response.status,
-      providerResponse: responseText,
+      templateId,
+      recipientMasked,
+      providerResponse: responseText || 'OK',
     };
   } catch (err) {
+    const isTimeout = err?.name === 'AbortError';
     return {
       channel: 'email',
-      status: 'failed',
-      reason: err.message || 'EmailJS network error',
+      status: 'retryable',
+      templateId,
+      recipientMasked,
+      reason: isTimeout ? 'EmailJS request timed out' : sanitizeErrorText(err.message) || 'EmailJS network error',
     };
   }
 }
@@ -104,4 +148,6 @@ async function sendEmail({ eventType, toEmail, toName, subject, message, templat
 module.exports = {
   sendEmail,
   isEmailConfigured,
+  resolveTemplateId,
+  maskEmail,
 };
