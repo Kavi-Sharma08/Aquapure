@@ -1,4 +1,5 @@
 
+import { Platform } from "react-native";
 import { initializeApp, getApp, getApps } from "firebase/app";
 import {
   initializeAuth,
@@ -22,9 +23,13 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 let auth;
 
 try {
-  auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage),
-  });
+  if (Platform.OS !== "web" && typeof getReactNativePersistence === "function") {
+    auth = initializeAuth(app, {
+      persistence: getReactNativePersistence(AsyncStorage),
+    });
+  } else {
+    auth = getAuth(app);
+  }
 } catch (error) {
   if (error.code === "auth/already-initialized") {
     auth = getAuth(app);
