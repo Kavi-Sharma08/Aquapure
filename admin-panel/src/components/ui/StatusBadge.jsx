@@ -1,34 +1,31 @@
 const STATUS_STYLES = {
-  // Orders & Services
-  pending: 'bg-amber-50 text-amber-800 border-amber-200',
-  confirmed: 'bg-sky-50 text-sky-800 border-sky-200',
-  accepted: 'bg-sky-50 text-sky-800 border-sky-200',
-  scheduled: 'bg-sky-50 text-sky-800 border-sky-200',
-  processing: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-  in_progress: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-  technician_assigned: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-  shipped: 'bg-violet-50 text-violet-800 border-violet-200',
-  delivered: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  completed: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  cancelled: 'bg-rose-50 text-rose-800 border-rose-200',
+  pending: 'bg-amber-50/80 text-amber-800 border-amber-200/80',
+  confirmed: 'bg-sky-50/80 text-sky-800 border-sky-200/80',
+  accepted: 'bg-sky-50/80 text-sky-800 border-sky-200/80',
+  scheduled: 'bg-sky-50/80 text-sky-800 border-sky-200/80',
+  processing: 'bg-slate-100 text-slate-800 border-slate-200',
+  in_progress: 'bg-slate-100 text-slate-800 border-slate-200',
+  technician_assigned: 'bg-slate-100 text-slate-800 border-slate-200',
+  shipped: 'bg-teal-50/80 text-teal-800 border-teal-200/80',
+  delivered: 'bg-emerald-50/80 text-emerald-800 border-emerald-200/80',
+  completed: 'bg-emerald-50/80 text-emerald-800 border-emerald-200/80',
+  cancelled: 'bg-rose-50/80 text-rose-800 border-rose-200/80',
 
-  // Payment & Dealer Approval
-  paid: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  approved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  rejected: 'bg-rose-50 text-rose-800 border-rose-200',
-  failed: 'bg-rose-50 text-rose-800 border-rose-200',
+  paid: 'bg-emerald-50/80 text-emerald-800 border-emerald-200/80',
+  approved: 'bg-emerald-50/80 text-emerald-800 border-emerald-200/80',
+  rejected: 'bg-rose-50/80 text-rose-800 border-rose-200/80',
+  failed: 'bg-rose-50/80 text-rose-800 border-rose-200/80',
 
-  // Roles & Availability
-  active: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  inactive: 'bg-slate-100 text-slate-600 border-slate-200',
-  customer: 'bg-sky-50 text-sky-800 border-sky-200',
-  dealer: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-  admin: 'bg-slate-900 text-white border-slate-900',
+  active: 'bg-emerald-50/80 text-emerald-800 border-emerald-200/80',
+  inactive: 'bg-gray-100 text-gray-600 border-gray-200',
+  customer: 'bg-slate-100 text-slate-700 border-slate-200',
+  dealer: 'bg-sky-50/80 text-[#0F3D5E] border-sky-200/80',
+  admin: 'bg-[#0F3D5E] text-white border-[#0F3D5E]',
 };
 
 export default function StatusBadge({ status, label }) {
   const normalized = String(status || 'unknown').toLowerCase();
-  const style = STATUS_STYLES[normalized] || 'bg-slate-100 text-slate-700 border-slate-200';
+  const style = STATUS_STYLES[normalized] || 'bg-gray-100 text-gray-700 border-gray-200';
   const display =
     label ||
     normalized
@@ -37,7 +34,7 @@ export default function StatusBadge({ status, label }) {
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${style}`}
+      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border whitespace-nowrap ${style}`}
     >
       {display}
     </span>

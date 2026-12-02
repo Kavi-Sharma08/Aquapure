@@ -12,6 +12,7 @@ import { db } from '../config/firebase';
 import { ORDER_STATUSES } from '../constants/categories';
 import { useToast } from '../context/ToastContext';
 import StatusBadge from '../components/ui/StatusBadge';
+import Button from '../components/ui/Button';
 import Pagination from '../components/ui/Pagination';
 import { LoadingState, ErrorState, EmptyState } from '../components/ui/DataState';
 import OrderDetailModal from '../components/orders/OrderDetailModal';
@@ -113,7 +114,7 @@ export default function OrdersPage() {
         });
       }
 
-      showToast(`Order #${order.orderNumber || order.id.slice(0, 8)} marked as ${nextStatus}`);
+      showToast(`Order #${order.orderNumber || order.id.slice(0, 8)} updated to ${nextStatus}`);
     } catch (err) {
       showToast(err.message || 'Failed to update order status', 'error');
       throw err;
@@ -125,23 +126,28 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="ap-card p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
         <div className="relative lg:col-span-2">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search order #, customer, phone, payment ID..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="ap-input pl-9"
           />
         </div>
 
         <select
           value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+          onChange={e => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+          className="ap-input"
         >
           <option value="all">All Order Statuses</option>
           {ORDER_STATUSES.map(st => (
@@ -153,8 +159,11 @@ export default function OrdersPage() {
 
         <select
           value={paymentFilter}
-          onChange={e => setPaymentFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+          onChange={e => {
+            setPaymentFilter(e.target.value);
+            setPage(1);
+          }}
+          className="ap-input"
         >
           <option value="all">All Payment Statuses</option>
           <option value="paid">Paid</option>
@@ -163,69 +172,73 @@ export default function OrdersPage() {
 
         <select
           value={roleFilter}
-          onChange={e => setRoleFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+          onChange={e => {
+            setRoleFilter(e.target.value);
+            setPage(1);
+          }}
+          className="ap-input"
         >
-          <option value="all">Customer & Dealer</option>
-          <option value="customer">Customers Only</option>
-          <option value="dealer">Dealers Only</option>
+          <option value="all">All Accounts</option>
+          <option value="customer">Customers</option>
+          <option value="dealer">Dealers</option>
         </select>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="ap-card overflow-hidden">
         {paginated.length === 0 ? (
           <EmptyState
             title="No orders found"
-            subtitle="Try clearing your search or status filters."
+            subtitle="Adjust your search or status filters."
           />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-4">Order</th>
-                  <th className="py-3 px-4">Customer / Dealer</th>
-                  <th className="py-3 px-4">Items</th>
-                  <th className="py-3 px-4">Total</th>
-                  <th className="py-3 px-4">Payment</th>
-                  <th className="py-3 px-4">Order Status</th>
-                  <th className="py-3 px-4 text-right">Details</th>
+                <tr className="border-b border-gray-200 bg-gray-50/70 text-[11px] font-medium text-gray-500">
+                  <th className="py-2.5 px-4">Order</th>
+                  <th className="py-2.5 px-4">Account</th>
+                  <th className="py-2.5 px-4">Items</th>
+                  <th className="py-2.5 px-4">Total</th>
+                  <th className="py-2.5 px-4">Payment</th>
+                  <th className="py-2.5 px-4">Status</th>
+                  <th className="py-2.5 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-gray-100 text-sm">
                 {paginated.map(order => {
                   const isRazorpay = String(order.paymentMethod || '').toLowerCase() === 'razorpay';
                   return (
-                    <tr key={order.id} className="hover:bg-slate-50/70">
+                    <tr key={order.id} className="hover:bg-gray-50/60">
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-semibold text-slate-900">
+                        <div className="font-medium text-gray-900">
                           #{order.orderNumber || order.id.slice(0, 8)}
                         </div>
-                        <div className="text-xs text-slate-500">{formatDate(order.createdAt, true)}</div>
+                        <div className="text-xs text-gray-500">{formatDate(order.createdAt, true)}</div>
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-slate-900">{order.customerName}</span>
+                          <span className="font-medium text-gray-900">{order.customerName}</span>
                           <StatusBadge status={order.userRole || 'customer'} />
                         </div>
-                        <div className="text-xs text-slate-500">{order.customerPhone || order.customerEmail}</div>
+                        <div className="text-xs text-gray-500">
+                          {order.customerPhone || order.customerEmail}
+                        </div>
                       </td>
-                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-4 text-xs text-gray-600 whitespace-nowrap tabular-nums">
                         {order.itemCount || order.items?.length || 0} units
                       </td>
-                      <td className="py-3 px-4 font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                      <td className="py-3 px-4 font-medium text-gray-900 tabular-nums whitespace-nowrap">
                         {formatCurrency(order.totalAmount)}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-semibold uppercase text-slate-700">
+                          <span className="text-xs font-medium uppercase text-gray-700">
                             {isRazorpay ? 'Razorpay' : order.paymentMethod || 'COD'}
                           </span>
                           <StatusBadge status={order.paymentStatus || 'pending'} />
                         </div>
                         {order.razorpayPaymentId && (
-                          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                          <div className="text-[11px] font-mono text-gray-400 mt-0.5">
                             {order.razorpayPaymentId}
                           </div>
                         )}
@@ -234,14 +247,14 @@ export default function OrdersPage() {
                         <StatusBadge status={order.orderStatus} />
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => setSelectedOrder(order)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          View
-                        </button>
+                          <span>Details</span>
+                        </Button>
                       </td>
                     </tr>
                   );

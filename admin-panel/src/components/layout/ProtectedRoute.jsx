@@ -8,13 +8,12 @@ export default function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 text-slate-600">
-        <div className="flex items-center gap-2 text-sky-600 font-bold text-xl mb-3">
-          <Droplets className="w-6 h-6" />
-          <span>AquaPure Admin</span>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F6F8FA] text-gray-600">
+        <div className="flex items-center gap-2 text-[#0F3D5E] font-semibold text-base mb-3">
+          <Droplets className="w-5 h-5" />
+          <span>AquaPure Operations</span>
         </div>
-        <Loader2 className="w-7 h-7 animate-spin text-sky-600 mb-2" />
-        <p className="text-sm">Verifying administrator session...</p>
+        <Loader2 className="w-5 h-5 animate-spin text-[#0F3D5E]" />
       </div>
     );
   }

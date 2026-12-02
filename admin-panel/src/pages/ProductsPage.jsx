@@ -13,6 +13,7 @@ import { db } from '../config/firebase';
 import { PRODUCT_CATEGORIES, CATEGORY_LABELS } from '../constants/categories';
 import { useToast } from '../context/ToastContext';
 import StatusBadge from '../components/ui/StatusBadge';
+import Button from '../components/ui/Button';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import Pagination from '../components/ui/Pagination';
 import { LoadingState, ErrorState, EmptyState } from '../components/ui/DataState';
@@ -120,29 +121,34 @@ export default function ProductsPage() {
     }
   };
 
-  if (loading) return <LoadingState label="Loading product catalogue..." />;
+  if (loading) return <LoadingState label="Loading catalogue..." />;
   if (error) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div className="ap-card p-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
         <div className="flex flex-col sm:flex-row gap-2.5 flex-1">
           <div className="relative flex-1 max-w-sm">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search products by name, brand..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+              onChange={e => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search name or brand..."
+              className="ap-input pl-9"
             />
           </div>
 
           <select
             value={categoryFilter}
-            onChange={e => setCategoryFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            onChange={e => {
+              setCategoryFilter(e.target.value);
+              setPage(1);
+            }}
+            className="ap-input sm:w-52"
           >
             <option value="all">All Categories</option>
             {PRODUCT_CATEGORIES.map(c => (
@@ -154,92 +160,92 @@ export default function ProductsPage() {
 
           <select
             value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            onChange={e => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="ap-input sm:w-40"
           >
             <option value="all">All Status</option>
-            <option value="active">Active Only</option>
-            <option value="inactive">Disabled Only</option>
+            <option value="active">Active</option>
+            <option value="inactive">Disabled</option>
           </select>
         </div>
 
-        <button
-          type="button"
+        <Button
           onClick={() => {
             setEditingProduct(null);
             setFormModalOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Add Product</span>
-        </button>
+        </Button>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="ap-card overflow-hidden">
         {paginated.length === 0 ? (
           <EmptyState
-            title="No products match your filters"
-            subtitle="Add a new product or clear your search/category filters."
+            title="No products found"
+            subtitle="Add a product or adjust your filters."
           />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-4">Product</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Retail / Offer</th>
-                  <th className="py-3 px-4">Wholesale (MOQ)</th>
-                  <th className="py-3 px-4">Stock</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                <tr className="border-b border-gray-200 bg-gray-50/70 text-[11px] font-medium text-gray-500">
+                  <th className="py-2.5 px-4">Product</th>
+                  <th className="py-2.5 px-4">Category</th>
+                  <th className="py-2.5 px-4">Retail / Offer</th>
+                  <th className="py-2.5 px-4">Wholesale</th>
+                  <th className="py-2.5 px-4">Stock</th>
+                  <th className="py-2.5 px-4">Status</th>
+                  <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-gray-100 text-sm">
                 {paginated.map(product => (
-                  <tr key={product.id} className="hover:bg-slate-50/70">
+                  <tr key={product.id} className="hover:bg-gray-50/60">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3 min-w-[220px]">
                         <img
-                          src={product.imageUrl || 'https://via.placeholder.com/48?text=AP'}
+                          src={product.imageUrl || 'https://via.placeholder.com/40?text=AP'}
                           alt={product.name}
-                          className="w-11 h-11 rounded-xl object-cover border border-slate-200 bg-slate-100 shrink-0"
+                          className="w-10 h-10 rounded-lg object-cover border border-gray-200 bg-gray-50 shrink-0"
                         />
                         <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 truncate max-w-[260px]">
+                          <div className="font-medium text-gray-900 truncate max-w-[260px]">
                             {product.name}
                           </div>
-                          <div className="text-xs text-slate-500">{product.brand || 'AquaPure'}</div>
+                          <div className="text-xs text-gray-500">{product.brand || 'AquaPure'}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                    <td className="py-3 px-4 text-xs text-gray-600 whitespace-nowrap">
                       {CATEGORY_LABELS[product.category] || product.category}
                     </td>
                     <td className="py-3 px-4 tabular-nums whitespace-nowrap">
-                      <div className="font-semibold text-slate-900">
+                      <div className="font-medium text-gray-900">
                         {formatCurrency(product.discountPrice ?? product.retailPrice)}
                       </div>
                       {product.discountPrice && product.discountPrice < product.retailPrice && (
-                        <div className="text-xs text-slate-400 line-through">
+                        <div className="text-xs text-gray-400 line-through">
                           {formatCurrency(product.retailPrice)}
                         </div>
                       )}
                     </td>
                     <td className="py-3 px-4 tabular-nums whitespace-nowrap">
-                      <div className="font-semibold text-indigo-700">
+                      <div className="font-medium text-[#0F3D5E]">
                         {formatCurrency(product.wholesalePrice)}
                       </div>
-                      <div className="text-xs text-slate-500">
-                        MOQ: {product.minOrderQuantity || 1}
+                      <div className="text-xs text-gray-500">
+                        MOQ {product.minOrderQuantity || 1}
                       </div>
                     </td>
                     <td className="py-3 px-4 tabular-nums">
                       <span
-                        className={`font-semibold ${
-                          Number(product.stock) <= 5 ? 'text-rose-600' : 'text-slate-800'
+                        className={`font-medium ${
+                          Number(product.stock) <= 5 ? 'text-rose-600' : 'text-gray-800'
                         }`}
                       >
                         {product.stock ?? 0}
@@ -252,12 +258,12 @@ export default function ProductsPage() {
                       />
                     </td>
                     <td className="py-3 px-4">
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
                           onClick={() => handleToggleActive(product)}
-                          title={product.isActive !== false ? 'Disable product' : 'Enable product'}
-                          className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+                          title={product.isActive !== false ? 'Disable' : 'Enable'}
+                          className="p-1.5 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100"
                         >
                           <Power className="w-4 h-4" />
                         </button>
@@ -267,16 +273,16 @@ export default function ProductsPage() {
                             setEditingProduct(product);
                             setFormModalOpen(true);
                           }}
-                          title="Edit product"
-                          className="p-2 rounded-lg border border-slate-200 text-sky-600 hover:bg-sky-50"
+                          title="Edit"
+                          className="p-1.5 rounded-md text-gray-500 hover:text-[#0F3D5E] hover:bg-gray-100"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(product)}
-                          title="Delete product"
-                          className="p-2 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50"
+                          title="Delete"
+                          className="p-1.5 rounded-md text-gray-500 hover:text-rose-600 hover:bg-rose-50"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -308,8 +314,8 @@ export default function ProductsPage() {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         title="Delete Product"
-        message={`Are you sure you want to delete "${deleteTarget?.name}"? This will remove it from the Firestore catalogue.`}
-        confirmLabel="Delete Product"
+        message={`Delete "${deleteTarget?.name}" from the catalogue? This action cannot be undone.`}
+        confirmLabel="Delete"
         loading={deleting}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}

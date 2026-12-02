@@ -1,4 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
+import Button from './Button';
 
 export default function ConfirmModal({
   open,
@@ -13,55 +14,46 @@ export default function ConfirmModal({
 }) {
   if (!open) return null;
 
-  const confirmBtnClass =
-    variant === 'danger'
-      ? 'bg-rose-600 hover:bg-rose-700 text-white'
-      : 'bg-sky-600 hover:bg-sky-700 text-white';
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+      <div className="bg-white rounded-xl border border-gray-200 shadow-xl max-w-md w-full p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div
-              className={`p-2 rounded-xl shrink-0 ${
-                variant === 'danger' ? 'bg-rose-50 text-rose-600' : 'bg-sky-50 text-sky-600'
+              className={`p-2 rounded-lg shrink-0 ${
+                variant === 'danger' ? 'bg-rose-50 text-rose-600' : 'bg-sky-50 text-[#0F3D5E]'
               }`}
             >
-              <AlertTriangle className="w-5 h-5" />
+              <AlertTriangle className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-              <p className="mt-1.5 text-sm text-slate-600">{message}</p>
+              <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-gray-600">{message}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="text-slate-400 hover:text-slate-600"
+            className="text-gray-400 hover:text-gray-600 p-1"
+            aria-label="Close"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={loading}
-            className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
+        <div className="mt-5 flex items-center justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={onCancel} disabled={loading}>
             {cancelLabel}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={variant === 'danger' ? 'danger' : 'primary'}
+            size="sm"
             onClick={onConfirm}
             disabled={loading}
-            className={`px-4 py-2 rounded-xl text-sm font-medium disabled:opacity-50 ${confirmBtnClass}`}
           >
             {loading ? 'Processing...' : confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

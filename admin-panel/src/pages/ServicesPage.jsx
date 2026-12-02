@@ -7,11 +7,12 @@ import {
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
-import { Search, Wrench, Phone, MapPin, Calendar, X } from 'lucide-react';
+import { Search, Wrench, X } from 'lucide-react';
 import { db } from '../config/firebase';
 import { SERVICE_STATUSES, SERVICE_TYPE_LABELS } from '../constants/categories';
 import { useToast } from '../context/ToastContext';
 import StatusBadge from '../components/ui/StatusBadge';
+import Button from '../components/ui/Button';
 import Pagination from '../components/ui/Pagination';
 import { LoadingState, ErrorState, EmptyState } from '../components/ui/DataState';
 import { dispatchAdminNotification } from '../services/notificationApi';
@@ -132,28 +133,33 @@ export default function ServicesPage() {
     }
   };
 
-  if (loading) return <LoadingState label="Loading service desk requests..." />;
+  if (loading) return <LoadingState label="Loading service requests..." />;
   if (error) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row gap-3">
+      <div className="ap-card p-3 flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search service ID, customer, phone, address..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="ap-input pl-9"
           />
         </div>
 
         <select
           value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+          onChange={e => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+          className="ap-input sm:w-52"
         >
           <option value="all">All Statuses</option>
           {SERVICE_STATUSES.map(st => (
@@ -164,77 +170,62 @@ export default function ServicesPage() {
         </select>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="ap-card overflow-hidden">
         {paginated.length === 0 ? (
           <EmptyState
-            title="No service requests found"
-            subtitle="Customer RO installation and maintenance bookings will appear here."
+            title="No service requests"
+            subtitle="Customer installation and maintenance bookings appear here."
           />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-4">Service ID & Type</th>
-                  <th className="py-3 px-4">Customer & Contact</th>
-                  <th className="py-3 px-4">Schedule</th>
-                  <th className="py-3 px-4">Technician</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Manage</th>
+                <tr className="border-b border-gray-200 bg-gray-50/70 text-[11px] font-medium text-gray-500">
+                  <th className="py-2.5 px-4">Request</th>
+                  <th className="py-2.5 px-4">Customer</th>
+                  <th className="py-2.5 px-4">Schedule</th>
+                  <th className="py-2.5 px-4">Technician</th>
+                  <th className="py-2.5 px-4">Status</th>
+                  <th className="py-2.5 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-gray-100 text-sm">
                 {paginated.map(sr => (
-                  <tr key={sr.id} className="hover:bg-slate-50/70">
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-900">
+                  <tr key={sr.id} className="hover:bg-gray-50/60">
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-gray-900">
                         #{sr.serviceRequestNumber || sr.id.slice(0, 8)}
                       </div>
-                      <div className="text-xs font-medium text-sky-700 mt-0.5">
+                      <div className="text-xs text-[#1D6FA5] mt-0.5">
                         {SERVICE_TYPE_LABELS[sr.serviceType] || sr.serviceType}
                       </div>
-                      {sr.problemDescription && (
-                        <div className="text-xs text-slate-500 truncate max-w-xs mt-0.5">
-                          {sr.problemDescription}
-                        </div>
-                      )}
                     </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-medium text-slate-900">{sr.customerName}</div>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                        <Phone className="w-3 h-3" />
-                        <span>{sr.phone}</span>
-                      </div>
-                      <div className="flex items-start gap-1 text-xs text-slate-500 max-w-xs mt-0.5">
-                        <MapPin className="w-3 h-3 shrink-0 mt-0.5" />
-                        <span className="line-clamp-1">{sr.address}</span>
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-gray-900">{sr.customerName}</div>
+                      <div className="text-xs text-gray-500 tabular-nums">{sr.phone}</div>
+                      <div className="text-xs text-gray-500 line-clamp-1 max-w-xs">
+                        {sr.address}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-600">
-                      <div className="flex items-center gap-1.5 font-medium text-slate-800">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{sr.preferredDate || formatDate(sr.createdAt)}</span>
+                    <td className="py-3 px-4 whitespace-nowrap text-xs text-gray-600">
+                      <div className="font-medium text-gray-800">
+                        {sr.preferredDate || formatDate(sr.createdAt)}
                       </div>
-                      <div className="text-slate-500 mt-0.5">{sr.preferredTime || '—'}</div>
+                      <div className="text-gray-500">{sr.preferredTime || '—'}</div>
                     </td>
-                    <td className="py-3.5 px-4 text-xs text-slate-700">
+                    <td className="py-3 px-4 text-xs text-gray-700">
                       {typeof sr.technician === 'string'
                         ? sr.technician
-                        : sr.technician?.name || <span className="text-slate-400">Unassigned</span>}
+                        : sr.technician?.name || <span className="text-gray-400">Unassigned</span>}
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="py-3 px-4">
                       <StatusBadge status={sr.status} />
                     </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openManageModal(sr)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                      >
+                    <td className="py-3 px-4 text-right">
+                      <Button variant="secondary" size="sm" onClick={() => openManageModal(sr)}>
                         <Wrench className="w-3.5 h-3.5" />
-                        Manage
-                      </button>
+                        <span>Manage</span>
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -251,62 +242,60 @@ export default function ServicesPage() {
         />
       </div>
 
-      {/* Service Detail & Update Modal */}
       {selectedService && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="bg-white rounded-xl border border-gray-200 shadow-xl max-w-lg w-full overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-sm font-semibold text-gray-900">
                   Service #{selectedService.serviceRequestNumber || selectedService.id.slice(0, 8)}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Booked {formatDate(selectedService.createdAt, true)}
+                <p className="text-xs text-gray-500">
+                  {formatDate(selectedService.createdAt, true)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedService(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-gray-400 hover:text-gray-600 p-1"
+                aria-label="Close"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleUpdateService} className="p-6 space-y-4">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+            <form onSubmit={handleUpdateService} className="p-5 space-y-4">
+              <div className="p-3.5 rounded-lg bg-gray-50 border border-gray-200 text-xs space-y-1 text-gray-700">
                 <div>
-                  <span className="font-semibold text-slate-700">Customer:</span>{' '}
+                  <span className="font-medium text-gray-900">Customer:</span>{' '}
                   {selectedService.customerName} ({selectedService.phone})
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-700">Service Type:</span>{' '}
+                  <span className="font-medium text-gray-900">Service:</span>{' '}
                   {SERVICE_TYPE_LABELS[selectedService.serviceType] || selectedService.serviceType}
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-700">Brand:</span>{' '}
+                  <span className="font-medium text-gray-900">Brand:</span>{' '}
                   {selectedService.waterPurifierBrand || 'AquaPure'}
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-700">Address:</span>{' '}
+                  <span className="font-medium text-gray-900">Address:</span>{' '}
                   {selectedService.address}
                 </div>
                 {selectedService.problemDescription && (
                   <div>
-                    <span className="font-semibold text-slate-700">Notes:</span>{' '}
+                    <span className="font-medium text-gray-900">Notes:</span>{' '}
                     {selectedService.problemDescription}
                   </div>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Service Status
-                </label>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Status</label>
                 <select
                   value={nextStatus}
                   onChange={e => setNextStatus(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  className="ap-input"
                 >
                   {SERVICE_STATUSES.map(st => (
                     <option key={st.value} value={st.value}>
@@ -317,33 +306,25 @@ export default function ServicesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Assigned Technician (Optional)
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Assigned Technician
                 </label>
                 <input
                   type="text"
                   value={technician}
                   onChange={e => setTechnician(e.target.value)}
-                  placeholder="e.g. Rajesh Kumar (+91 98XXXXXXXX)"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  placeholder="Name & phone (optional)"
+                  className="ap-input"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedService(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
+              <div className="pt-3 border-t border-gray-200 flex justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setSelectedService(null)}>
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold disabled:opacity-60"
-                >
-                  {saving ? 'Updating...' : 'Save Changes'}
-                </button>
+                </Button>
+                <Button type="submit" size="sm" disabled={saving}>
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </Button>
               </div>
             </form>
           </div>
