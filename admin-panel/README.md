@@ -2,6 +2,13 @@
 
 Web administration dashboard for the **AquaPure** water purifier e-commerce & service platform, built with React, Vite, Tailwind CSS, Recharts, Lucide React, Firebase Authentication, and Cloud Firestore.
 
+## Admin Login Credentials (Demo / Review)
+
+Use the following administrator credentials to sign in to the Admin Panel:
+
+- **Email:** `home210f9@gmail.com`
+- **Password:** `admin@123`
+
 ## Features
 
 - **Admin Authentication & RBAC:** Firebase Email/Password sign-in with strict Firestore `role === 'admin'` verification; customer and dealer accounts are rejected.
